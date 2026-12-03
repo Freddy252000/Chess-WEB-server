@@ -6,7 +6,8 @@
 | Database (SQLite) + uploaded photos | Railway **volume** mounted at `/data` (kept across restarts and deploys) |
 | Website + admin panel (`web/`) | Vercel |
 
-`railway.json` in this repo tells Railway how to build (`npm run build`), how to start (`npm start`) and which health check to use (`/api/health`). Node 22 comes from `.nvmrc` / `engines`.
+Railway (Railpack) detects the Node app by itself: it runs `npm run build`, then `npm start`. Node 22 comes from `.nvmrc` / `engines`.
+In service → **Settings → Deploy → Healthcheck Path**, enter `/api/health`.
 
 ## 1. Create the service
 1. https://railway.com → **New Project → Deploy from GitHub repo** → `Freddy252000/Chess-WEB-server`.
