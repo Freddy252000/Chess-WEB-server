@@ -50,7 +50,9 @@ The role (admin/staff/student) belongs to the account – the app never sends a 
 | GET | `/api/reports/summary?month=YYYY-MM` | admin, staff | attendance, performance, monthly summary |
 | GET | `/api/reports/student/:id?month=YYYY-MM` | admin, staff · student (self) | |
 | POST | `/api/uploads/photo` | any | multipart field `photo` (jpg/png/webp, ≤5 MB) → `{url}`; files served from `/uploads/...` |
-| GET | `/api/users` | admin | all login accounts (no hashes) |
+| GET | `/api/batches` | any | batch list `[{name, students, staff}]` (active counts) |
+| POST/PUT/DELETE | `/api/batches[/:name]` | admin | `{name}` create / rename (moves students + staff) / delete (only when empty) |
+| GET | `/api/users` | admin | all login accounts with `password` (readable copy, AES-encrypted at rest with `PASSWORD_KEY` or `JWT_SECRET`; `null` if set before this was added) |
 | GET | `/api/dashboard/activity?limit=50` | admin | full activity log |
 
 ### Website (public, no login)

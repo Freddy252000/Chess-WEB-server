@@ -17,6 +17,7 @@ import reports from './routes/reports';
 import uploads from './routes/uploads';
 import cms from './routes/cms';
 import publicRoutes from './routes/public';
+import batches from './routes/batches';
 
 export function createApp() {
   const app = express();
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api/users', users);
   app.use('/api/students', students);
   app.use('/api/staff', staff);
+  app.use('/api/batches', batches);
   app.use('/api/attendance', attendance);
   app.use('/api/matches', matches);
   app.use('/api/dashboard', dashboard);

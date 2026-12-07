@@ -9,7 +9,7 @@ const router = Router();
 router.use(requireAuth, requireRole('admin', 'staff'));
 
 const dateStr = z.string().refine(isISODate, 'Date must be YYYY-MM-DD');
-const batchStr = z.string().regex(/^Batch [A-Z]$/, 'Batch must look like "Batch A"');
+const batchStr = z.string().trim().min(1, 'Choose a batch').max(40);
 
 // GET /api/attendance?date=2026-09-15&batch=Batch A
 // -> active students of that batch with their status for that day (present: null = not marked yet)

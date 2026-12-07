@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { ageFromDob } from './dates';
 import { mapFide } from './fide';
+import { parseBatches } from './batches';
 
 /** students + computed attendance % and current performance (latest assessment) */
 export const STUDENT_SELECT = `
@@ -22,16 +23,15 @@ export function mapStudent(r: any) {
 
 export const STAFF_SELECT = `SELECT t.*, u.username AS username FROM staff t LEFT JOIN users u ON u.ref_id = t.id`;
 
-const batchLetters = (b: string) => b.match(/\b[A-Z]\b/g) ?? [];
 
 export function batchCounts() {
   const rows = db.prepare("SELECT batch, COUNT(*) c FROM students WHERE status = 'Active' GROUP BY batch").all() as { batch: string; c: number }[];
-  return new Map(rows.map(r => [batchLetters(r.batch)[0] ?? r.batch, r.c]));
+  return new Map(rows.map(r => [r.batch.toLowerCase(), r.c]));
 }
 
 /** number of active students in the batches a staff member teaches */
 export function mapStaff(r: any, counts: Map<string, number> = batchCounts()) {
-  const students = batchLetters(r.batch).reduce((n, l) => n + (counts.get(l) ?? 0), 0);
+  const students = parseBatches(r.batch).reduce((n, b) => n + (counts.get(b.toLowerCase()) ?? 0), 0);
   return {
     id: r.id, name: r.name, email: r.email, phone: r.phone, batch: r.batch, status: r.status,
     joined: r.joined, address: r.address, photo: r.photo ?? undefined, username: r.username ?? undefined, students,
@@ -39,4 +39,3 @@ export function mapStaff(r: any, counts: Map<string, number> = batchCounts()) {
   };
 }
 export const mapStaffPublic = (r: any) => ({ id: r.id, name: r.name, batch: r.batch, status: r.status, photo: r.photo ?? undefined, ...mapFide(r) });
-export const staffBatchLetters = batchLetters;

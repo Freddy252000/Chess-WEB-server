@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { db, logActivity } from '../db';
 import { asyncHandler, HttpError, parse } from '../middleware/error';
@@ -9,6 +8,8 @@ import { nextId } from '../utils/ids';
 import { mapStudent, STUDENT_SELECT } from '../utils/mappers';
 import { deleteUpload } from '../utils/files';
 import { fideFields, saveFide } from '../utils/fide';
+import { createLogin, setPassword } from '../utils/passwords';
+import { batchField, listBatchNames } from '../utils/batches';
 
 const router = Router();
 router.use(requireAuth);
@@ -19,7 +20,7 @@ const fields = {
   dob: z.string().trim().max(20).nullable().optional(),
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   level: z.enum(['Beginner', 'Intermediate', 'Advanced']).optional(),
-  batch: z.string().trim().regex(/^Batch [A-Z]$/, 'Batch must look like "Batch A"').optional(),
+  batch: batchField.optional(),
   phone: z.string().trim().max(30).optional(),
   parent: z.string().trim().max(100).optional(),
   parentPhone: z.string().trim().max(30).optional(),
@@ -72,12 +73,11 @@ router.post('/', requireRole('admin'), (req, res) => {
   db.transaction(() => {
     db.prepare(`INSERT INTO students (id, name, dob, age, level, batch, phone, parent, parent_phone, email, gender, joined, address, status, photo)
       VALUES (@id, @name, @dob, @age, @level, @batch, @phone, @parent, @parentPhone, @email, @gender, @joined, @address, @status, @photo)`).run({
-      id, name: b.name, dob: b.dob ?? null, age: ageFromDob(b.dob) ?? 12, level: b.level ?? 'Beginner', batch: b.batch ?? 'Batch A',
+      id, name: b.name, dob: b.dob ?? null, age: ageFromDob(b.dob) ?? 12, level: b.level ?? 'Beginner', batch: b.batch ?? listBatchNames()[0] ?? 'Batch A',
       phone: b.phone ?? '', parent: b.parent ?? '', parentPhone: b.parentPhone ?? '', email: b.email ?? '', gender: b.gender ?? 'Male',
       joined: b.joined || joinedLabel(), address: b.address ?? '', status: b.status ?? 'Active', photo: b.photo ?? null,
     });
-    db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)')
-      .run(id, b.username, bcrypt.hashSync(b.password, 10), 'student', b.name);
+    createLogin(id, b.username, b.password, 'student', b.name);
     saveFide('students', id, b);
     logActivity(`New student ${b.name} added`, 'primary');
   })();
@@ -105,10 +105,9 @@ router.put('/:id', requireRole('admin'), (req, res) => {
     if (user) {
       if (b.name) db.prepare('UPDATE users SET name = ? WHERE ref_id = ?').run(b.name, id);
       if (b.username) db.prepare('UPDATE users SET username = ? WHERE ref_id = ?').run(b.username, id);
-      if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE ref_id = ?').run(bcrypt.hashSync(b.password, 10), id);
+      if (b.password) setPassword(id, b.password);
     } else if (b.username && b.password) {
-      db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)')
-        .run(id, b.username, bcrypt.hashSync(b.password, 10), 'student', b.name ?? cur.name);
+      createLogin(id, b.username, b.password, 'student', b.name ?? cur.name);
     }
   })();
   if ('photo' in b && cur.photo && cur.photo !== b.photo) deleteUpload(cur.photo);

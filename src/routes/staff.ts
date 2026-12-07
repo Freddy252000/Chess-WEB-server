@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { db, logActivity } from '../db';
 import { asyncHandler, HttpError, parse } from '../middleware/error';
@@ -9,6 +8,8 @@ import { nextId } from '../utils/ids';
 import { batchCounts, mapStaff, mapStaffPublic, STAFF_SELECT } from '../utils/mappers';
 import { deleteUpload } from '../utils/files';
 import { fideFields, saveFide } from '../utils/fide';
+import { createLogin, setPassword } from '../utils/passwords';
+import { batchListField, listBatchNames } from '../utils/batches';
 
 const router = Router();
 router.use(requireAuth);
@@ -17,7 +18,7 @@ const fields = {
   name: z.string().trim().min(1, 'Name is required').max(100),
   email: z.union([z.literal(''), z.string().trim().email('Invalid email address')]).optional(),
   phone: z.string().trim().max(30).optional(),
-  batch: z.string().trim().regex(/^Batch [A-Z](, [A-Z])*$/, 'Batch must look like "Batch A" or "Batch B, C"').optional(),
+  batch: batchListField.optional(),
   status: z.enum(['Active', 'Inactive']).optional(),
   joined: z.string().trim().max(30).optional(),
   address: z.string().trim().max(300).optional(),
@@ -61,11 +62,10 @@ router.post('/', requireRole('admin'), (req, res) => {
   db.transaction(() => {
     db.prepare(`INSERT INTO staff (id, name, email, phone, batch, status, joined, address, photo)
       VALUES (@id, @name, @email, @phone, @batch, @status, @joined, @address, @photo)`).run({
-      id, name: b.name, email: b.email ?? '', phone: b.phone ?? '', batch: b.batch ?? 'Batch A', status: b.status ?? 'Active',
+      id, name: b.name, email: b.email ?? '', phone: b.phone ?? '', batch: b.batch ?? listBatchNames()[0] ?? 'Batch A', status: b.status ?? 'Active',
       joined: b.joined || joinedLabel(), address: b.address ?? '', photo: b.photo ?? null,
     });
-    db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)')
-      .run(id, b.username, bcrypt.hashSync(b.password, 10), 'staff', b.name);
+    createLogin(id, b.username, b.password, 'staff', b.name);
     saveFide('staff', id, b);
     logActivity(`New staff member ${b.name} added`, 'primary');
   })();
@@ -90,10 +90,9 @@ router.put('/:id', requireRole('admin'), (req, res) => {
     if (user) {
       if (b.name) db.prepare('UPDATE users SET name = ? WHERE ref_id = ?').run(b.name, id);
       if (b.username) db.prepare('UPDATE users SET username = ? WHERE ref_id = ?').run(b.username, id);
-      if (b.password) db.prepare('UPDATE users SET password_hash = ? WHERE ref_id = ?').run(bcrypt.hashSync(b.password, 10), id);
+      if (b.password) setPassword(id, b.password);
     } else if (b.username && b.password) {
-      db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)')
-        .run(id, b.username, bcrypt.hashSync(b.password, 10), 'staff', b.name ?? cur.name);
+      createLogin(id, b.username, b.password, 'staff', b.name ?? cur.name);
     }
   })();
   if ('photo' in b && cur.photo && cur.photo !== b.photo) deleteUpload(cur.photo);

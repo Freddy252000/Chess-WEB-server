@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db';
 import { requireAuth, requireRole, JwtUser } from '../middleware/auth';
 import { fillSeries, lastMonths, monthKey, monthLabel, sqlToISO } from '../utils/dates';
-import { staffBatchLetters } from '../utils/mappers';
+import { parseBatches } from '../utils/batches';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin', 'staff'));
@@ -57,7 +57,7 @@ router.get('/', (req, res) => {
 
   // staff
   const me = db.prepare('SELECT batch FROM staff WHERE id = ?').get(u.refId) as { batch: string } | undefined;
-  const batches = staffBatchLetters(me?.batch ?? '').map(l => `Batch ${l}`);
+  const batches = parseBatches(me?.batch);
   const ph = batches.map(() => '?').join(',') || "''";
   const students = db.prepare(`SELECT s.id, s.name, s.photo, s.level,
       COALESCE((SELECT x.score FROM assessments x WHERE x.student_id = s.id ORDER BY x.date DESC, x.id DESC LIMIT 1), 0) AS performance

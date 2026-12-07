@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { createLogin } from './utils/passwords';
 import { db, migrate } from './db';
 import { addDays, lastMonths, pad, toISO, todayISO } from './utils/dates';
 import { seedCms, seedCmsIfEmpty } from './seedCms';
@@ -39,7 +39,6 @@ export function seedIfEmpty() {
 
 export function seedDatabase() {
   const R = rng(42);
-  const hash = (p: string) => bcrypt.hashSync(p, 10);
   const today = todayISO();
 
   const students = [
@@ -65,12 +64,12 @@ export function seedDatabase() {
   db.transaction(() => {
     resetDatabase();
 
-    db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)').run('ADM001', 'admin', hash('admin123'), 'admin', 'Admin');
+    createLogin('ADM001', 'admin', 'admin123', 'admin', 'Admin');
 
     for (const t of staff) {
       db.prepare('INSERT INTO staff (id, name, email, phone, batch, status, joined, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(t.id, t.name, t.email, t.phone, t.batch, 'Active', t.joined, t.address);
-      db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)').run(t.id, t.u, hash('staff123'), 'staff', t.name);
+      createLogin(t.id, t.u, 'staff123', 'staff', t.name);
     }
 
     const days = recentWeekdays(250);
@@ -79,7 +78,7 @@ export function seedDatabase() {
       db.prepare(`INSERT INTO students (id, name, dob, age, level, batch, phone, parent, parent_phone, email, gender, joined, address, status)
         VALUES (?, ?, ?, 12, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')`)
         .run(s.id, s.name, s.dob, s.level, s.batch, s.phone, s.parent, s.pp, s.email, s.gender, s.joined, s.address);
-      db.prepare('INSERT INTO users (ref_id, username, password_hash, role, name) VALUES (?, ?, ?, ?, ?)').run(s.id, s.u, hash('student123'), 'student', s.name);
+      createLogin(s.id, s.u, 'student123', 'student', s.name);
 
       // attendance: exactly `att`% present over the last ~12 months of weekdays, absences spread randomly
       const absent = new Set([...days.keys()].sort(() => R() - 0.5).slice(0, days.length - Math.round((s.att / 100) * days.length)));

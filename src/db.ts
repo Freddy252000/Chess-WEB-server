@@ -7,6 +7,7 @@ fs.mkdirSync(config.uploadDir, { recursive: true });
 export const db = openDatabase(config.dbPath);
 
 export function migrate() {
+  const hadBatches = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'batches'").get();
   db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     ref_id TEXT PRIMARY KEY,
@@ -168,6 +169,12 @@ export function migrate() {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS batches (
+    name TEXT PRIMARY KEY COLLATE NOCASE,
+    sort INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS enquiries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     type TEXT NOT NULL DEFAULT 'contact' CHECK (type IN ('contact','admission')),
@@ -185,7 +192,11 @@ export function migrate() {
   CREATE INDEX IF NOT EXISTS idx_enquiries_status ON enquiries(status, created_at);
   `);
 
+  // batches used to be fixed (A–D): start the managed list with them
+  if (!hadBatches) for (const [i, l] of ['A', 'B', 'C', 'D'].entries()) db.prepare('INSERT OR IGNORE INTO batches (name, sort) VALUES (?, ?)').run(`Batch ${l}`, i + 1);
+
   // columns added after the first release – ALTER only when missing, so existing databases keep their data
+  addColumn('users', 'password_enc', 'TEXT'); // readable copy for admins, see utils/passwords.ts
   for (const table of ['students', 'staff']) {
     addColumn(table, 'fide_id', 'TEXT');
     addColumn(table, 'rating_std', 'INTEGER');

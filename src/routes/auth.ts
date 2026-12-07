@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '../db';
 import { asyncHandler, HttpError, parse } from '../middleware/error';
 import { requireAuth, signToken } from '../middleware/auth';
+import { setPassword } from '../utils/passwords';
 
 const router = Router();
 
@@ -35,7 +36,7 @@ router.post('/change-password', requireAuth, asyncHandler(async (req, res) => {
   }), req.body);
   const u = db.prepare('SELECT password_hash FROM users WHERE ref_id = ?').get(req.user!.refId) as any;
   if (!(await bcrypt.compare(currentPassword, u.password_hash))) throw new HttpError(400, 'Current password is incorrect');
-  db.prepare('UPDATE users SET password_hash = ? WHERE ref_id = ?').run(await bcrypt.hash(newPassword, 10), req.user!.refId);
+  setPassword(req.user!.refId, newPassword);
   res.json({ ok: true });
 }));
 
